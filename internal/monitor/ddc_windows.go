@@ -43,6 +43,13 @@ func (DDC) SwitchInput(modelID string, input uint32) error {
 	return nil
 }
 
+func (DDC) Detach(modelID string) error {
+	if _, err := detach(modelID); err != nil {
+		return fmt.Errorf("removing %s from the desktop failed: %w", modelID, err)
+	}
+	return nil
+}
+
 func matching(modelID string) []uintptr {
 	var found []uintptr
 	for _, monitor := range monitors() {

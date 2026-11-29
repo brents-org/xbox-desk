@@ -26,6 +26,7 @@ func (m Mode) String() string {
 
 type MonitorSwitcher interface {
 	SwitchInput(modelID string, input uint32) error
+	Detach(modelID string) error
 }
 
 type XboxControl interface {
@@ -64,13 +65,24 @@ func (s *Switcher) Switch(ctx context.Context, mode Mode) Result {
 		input, command = s.config.Monitor.ConsoleInput, xbox.WakeUp
 	}
 	result := Result{Mode: mode}
-	if err := s.monitor.SwitchInput(s.config.Monitor.ModelID, input); err != nil {
+	if err := s.switchMonitor(mode, input); err != nil {
 		result.MonitorErr = fmt.Errorf("monitor: %w", err)
 	}
 	if err := s.sendPower(ctx, command); err != nil {
 		result.ConsoleErr = fmt.Errorf("xbox %s: %w", command, err)
 	}
 	return result
+}
+
+func (s *Switcher) switchMonitor(mode Mode, input uint32) error {
+	modelID := s.config.Monitor.ModelID
+	if err := s.monitor.SwitchInput(modelID, input); err != nil {
+		return err
+	}
+	if mode != Console {
+		return nil
+	}
+	return s.monitor.Detach(modelID)
 }
 
 func (s *Switcher) sendPower(ctx context.Context, command xbox.PowerCommand) error {

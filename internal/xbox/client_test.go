@@ -34,10 +34,11 @@ type recorded struct {
 }
 
 type fakeXboxLive struct {
-	mu          sync.Mutex
-	sent        []recorded
-	expiry      time.Time
-	commandCode int
+	mu            sync.Mutex
+	sent          []recorded
+	expiry        time.Time
+	commandCode   int
+	commandStatus string
 }
 
 func (f *fakeXboxLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +61,11 @@ func (f *fakeXboxLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.commandCode != 0 {
 			w.WriteHeader(f.commandCode)
 		}
-		fmt.Fprint(w, `{"status":{"errorCode":"OK"}}`)
+		status := f.commandStatus
+		if status == "" {
+			status = "OK"
+		}
+		fmt.Fprintf(w, `{"status":{"errorCode":%q,"errorMessage":"Send command failed"}}`, status)
 	}
 }
 
@@ -183,6 +188,17 @@ func TestSurfacesARejectedCommand(t *testing.T) {
 	err := client.SendPower(context.Background(), "F4000ABC", TurnOff)
 
 	if err == nil || !strings.Contains(err.Error(), "403") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestSurfacesACommandTheConsoleNeverGot(t *testing.T) {
+	client, fake, _ := newClient(t, &fakeTokens{token: "ms-token"}, now.Add(time.Hour))
+	fake.commandStatus = "ErrorCallingWNS"
+
+	err := client.SendPower(context.Background(), "F4000ABC", WakeUp)
+
+	if err == nil || !strings.Contains(err.Error(), "ErrorCallingWNS") || !strings.Contains(err.Error(), "restart the Xbox") {
 		t.Fatalf("err %v", err)
 	}
 }

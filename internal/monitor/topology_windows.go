@@ -15,6 +15,14 @@ const (
 )
 
 func reattach(modelID string) (bool, error) {
+	return retopologize(modelID, Reattach)
+}
+
+func detach(modelID string) (bool, error) {
+	return retopologize(modelID, Detach)
+}
+
+func retopologize(modelID string, choose func([]Path, string) ([]int, bool)) (bool, error) {
 	var pathCount, modeCount uint32
 	if rc, _, _ := winapi.GetDisplayConfigSizes.Call(winapi.QDCAllPaths, uintptr(unsafe.Pointer(&pathCount)), uintptr(unsafe.Pointer(&modeCount))); rc != 0 {
 		return false, fmt.Errorf("GetDisplayConfigBufferSizes: %w", windows.Errno(rc))
@@ -40,7 +48,7 @@ func reattach(modelID string) (bool, error) {
 			Device:    targetDevicePath(info.Target),
 		}
 	}
-	chosen, ok := Reattach(paths, modelID)
+	chosen, ok := choose(paths, modelID)
 	if !ok {
 		return false, nil
 	}

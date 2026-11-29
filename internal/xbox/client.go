@@ -130,6 +130,19 @@ type powerRequest struct {
 	LinkedXboxID string              `json:"linkedXboxId"`
 }
 
+type commandResponse struct {
+	Status struct {
+		ErrorCode    string `json:"errorCode"`
+		ErrorMessage string `json:"errorMessage"`
+	} `json:"status"`
+}
+
+const (
+	commandOK = "OK"
+	errorWNS  = "ErrorCallingWNS"
+	wnsAdvice = "the console's push channel is stale: restart the Xbox (Settings > General > Power options > Restart now) and keep remote features on"
+)
+
 func (c *Client) SignIn(ctx context.Context) ([]Console, error) {
 	c.Forget()
 	if _, err := c.authorize(ctx, true); err != nil {
@@ -162,7 +175,18 @@ func (c *Client) SendPower(ctx context.Context, consoleID string, command PowerC
 		Parameters:   []commandParameters{{}},
 		LinkedXboxID: consoleID,
 	}
-	return c.call(ctx, http.MethodPost, c.Endpoints.Commands, commandContract, body, nil)
+	var response commandResponse
+	if err := c.call(ctx, http.MethodPost, c.Endpoints.Commands, commandContract, body, &response); err != nil {
+		return err
+	}
+	switch code := response.Status.ErrorCode; code {
+	case commandOK:
+		return nil
+	case errorWNS:
+		return fmt.Errorf("%s: %s: %s", code, response.Status.ErrorMessage, wnsAdvice)
+	default:
+		return fmt.Errorf("the console refused the command: %s %s", code, response.Status.ErrorMessage)
+	}
 }
 
 func (c *Client) call(ctx context.Context, method, url, contract string, body, into any) error {

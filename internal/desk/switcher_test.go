@@ -17,11 +17,17 @@ type switched struct {
 type fakeMonitor struct {
 	err      error
 	switches []switched
+	detached []string
 }
 
 func (f *fakeMonitor) SwitchInput(modelID string, input uint32) error {
 	f.switches = append(f.switches, switched{modelID, input})
 	return f.err
+}
+
+func (f *fakeMonitor) Detach(modelID string) error {
+	f.detached = append(f.detached, modelID)
+	return nil
 }
 
 type sentCommand struct {
@@ -61,6 +67,21 @@ func TestConsoleModeSwitchesTheMonitorAndWakesTheXbox(t *testing.T) {
 	}
 	if len(control.commands) != 1 || control.commands[0] != (sentCommand{"F4000ABC", xbox.WakeUp}) {
 		t.Errorf("commands %v", control.commands)
+	}
+	if len(monitor.detached) != 1 || monitor.detached[0] != "SAM71DC" {
+		t.Errorf("detached %v", monitor.detached)
+	}
+}
+
+func TestOnlyConsoleModeRemovesTheMonitorFromTheDesktop(t *testing.T) {
+	pc, failed := &fakeMonitor{}, &fakeMonitor{err: errors.New("no DDC/CI handle")}
+	control := &fakeXbox{consoles: []xbox.Console{livingRoom}}
+
+	NewSwitcher(pc, control, config.Defaults()).Switch(context.Background(), PC)
+	NewSwitcher(failed, control, config.Defaults()).Switch(context.Background(), Console)
+
+	if len(pc.detached) != 0 || len(failed.detached) != 0 {
+		t.Errorf("pc detached %v, failed switch detached %v", pc.detached, failed.detached)
 	}
 }
 

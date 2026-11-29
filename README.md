@@ -2,8 +2,12 @@
 
 One monitor, a PC and an Xbox, no KVM. A small Windows tray app that, on a hotkey:
 
-- **Ctrl+Alt+F9**: switches the monitor to the Xbox's input over DDC/CI and wakes the Xbox.
-- **Ctrl+Alt+F10**: switches the monitor back to the PC's input and turns the Xbox off.
+- **Ctrl+Alt+F9**: switches the monitor to the Xbox's input over DDC/CI, removes it from the
+  Windows desktop so your windows move to your other displays, and wakes the Xbox.
+- **Ctrl+Alt+F10**: puts the monitor back on the desktop, switches it to the PC's input and turns
+  the Xbox off.
+
+If the monitor is your only display, it stays on the desktop.
 
 It is a single ~9 MB Go executable with no runtime to install, it idles at about 15 MB of RAM,
 and it keeps itself up to date from this repository's releases.
