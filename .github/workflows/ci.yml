@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GO_IMAGE: golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: gofmt, go vet, go test, Windows build
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e CGO_ENABLED=0 "$GO_IMAGE" sh -c '
+            test -z "$(gofmt -l . | tee /dev/stderr)" &&
+            go vet ./... &&
+            GOOS=windows go vet ./... &&
+            go test -cover ./... &&
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o /tmp/xbox-desk.exe ./cmd/xbox-desk'
