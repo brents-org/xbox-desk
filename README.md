@@ -64,7 +64,8 @@ optional `settings.json`. Values you leave out keep their defaults:
 - `errors.command` is an optional program plus arguments to run when the app logs an error (a
   failed switch, update check or sign-in). It gets a plain-text report on stdin: the error, the
   version and the last lines of the log. The same error runs it at most once per
-  `errors.repeatAfter`; "not signed in" never does.
+  `errors.repeatAfter`. "Not signed in" and a command the Xbox never received never run it: both
+  need you, not a code change, and the tray already says what to do.
 - Hotkeys are modifiers (`Ctrl`, `Alt`, `Shift`, `Win`) plus one key (`F1`-`F24`, `A`-`Z`, `0`-`9`).
 
 Restart the app (tray > Exit, then run it from the Start menu or the install folder) after

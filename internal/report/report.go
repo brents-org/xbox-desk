@@ -2,7 +2,6 @@ package report
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -136,12 +135,35 @@ func (h Handler) WithGroup(name string) slog.Handler {
 }
 
 func Is(targets ...error) func(error) bool {
-	return func(err error) bool {
+	var skip func(error) bool
+	skip = func(err error) bool {
 		for _, target := range targets {
-			if errors.Is(err, target) {
+			if matches(err, target) {
 				return true
 			}
 		}
+		switch wrapped := err.(type) {
+		case interface{ Unwrap() []error }:
+			parts := wrapped.Unwrap()
+			for _, part := range parts {
+				if !skip(part) {
+					return false
+				}
+			}
+			return len(parts) > 0
+		case interface{ Unwrap() error }:
+			inner := wrapped.Unwrap()
+			return inner != nil && skip(inner)
+		}
 		return false
 	}
+	return skip
+}
+
+func matches(err, target error) bool {
+	if err == target {
+		return true
+	}
+	custom, ok := err.(interface{ Is(error) bool })
+	return ok && custom.Is(target)
 }

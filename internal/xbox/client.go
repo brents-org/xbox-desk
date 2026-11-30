@@ -15,6 +15,8 @@ import (
 
 var ErrNotSignedIn = errors.New("not signed in to Xbox: use Sign in on the tray menu")
 
+var ErrConsoleUnreachable = errors.New(wnsAdvice)
+
 type TokenSource interface {
 	AccessToken(ctx context.Context, interactive bool) (string, error)
 }
@@ -183,7 +185,7 @@ func (c *Client) SendPower(ctx context.Context, consoleID string, command PowerC
 	case commandOK:
 		return nil
 	case errorWNS:
-		return fmt.Errorf("%s: %s: %s", code, response.Status.ErrorMessage, wnsAdvice)
+		return fmt.Errorf("%s: %s: %w", code, response.Status.ErrorMessage, ErrConsoleUnreachable)
 	default:
 		return fmt.Errorf("the console refused the command: %s %s", code, response.Status.ErrorMessage)
 	}

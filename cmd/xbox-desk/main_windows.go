@@ -172,7 +172,7 @@ func run(self string, args []string) int {
 			LogPath:     logPath,
 			Start:       startHidden,
 		},
-		Skip: report.Is(xbox.ErrNotSignedIn),
+		Skip: report.Is(xbox.ErrNotSignedIn, xbox.ErrConsoleUnreachable),
 	})
 	httpClient := &http.Client{Timeout: httpTimeout}
 	signIn, err := auth.New(cfg.Xbox, &auth.FileCache{Path: filepath.Join(dataDir(), cacheFile), Protect: auth.DPAPI{}})

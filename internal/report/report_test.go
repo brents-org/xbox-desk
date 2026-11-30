@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -134,5 +135,24 @@ func TestHandlerReportsWarningsWithAnError(t *testing.T) {
 	}
 	if strings.Count(out.String(), "\n") != 5 {
 		t.Fatalf("not every record reached the wrapped handler:\n%s", out.String())
+	}
+}
+
+func TestIsSkipsAJoinedErrorOnlyWhenEveryPartIsSkipped(t *testing.T) {
+	signedOut := errors.New("not signed in")
+	unreachable := errors.New("push channel is stale")
+	skip := Is(signedOut, unreachable)
+
+	console := fmt.Errorf("xbox WakeUp: %w", fmt.Errorf("ErrorCallingWNS: %w", unreachable))
+	monitor := fmt.Errorf("monitor: %w", errors.New("ddc failed"))
+
+	if !skip(errors.Join(console)) || !skip(errors.Join(console, signedOut)) {
+		t.Fatal("an error made only of skipped causes was reported")
+	}
+	if skip(errors.Join(monitor, console)) || skip(fmt.Errorf("switch: %w", errors.Join(console, monitor))) {
+		t.Fatal("a skipped cause hid the monitor failure joined to it")
+	}
+	if skip(errors.New("ddc failed")) || skip(errors.Join()) {
+		t.Fatal("an unrelated error was skipped")
 	}
 }
