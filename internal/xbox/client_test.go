@@ -198,7 +198,7 @@ func TestSurfacesACommandTheConsoleNeverGot(t *testing.T) {
 
 	err := client.SendPower(context.Background(), "F4000ABC", WakeUp)
 
-	if !errors.Is(err, ErrConsoleUnreachable) || !strings.Contains(err.Error(), "ErrorCallingWNS") || !strings.Contains(err.Error(), "restart the Xbox") {
+	if !errors.Is(err, ErrConsoleUnreachable) || !strings.Contains(err.Error(), "ErrorCallingWNS") || !strings.Contains(err.Error(), "Power options to Sleep") {
 		t.Fatalf("err %v", err)
 	}
 }

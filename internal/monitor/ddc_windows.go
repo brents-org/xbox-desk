@@ -35,10 +35,8 @@ func (DDC) SwitchInput(modelID string, input uint32) error {
 	if len(found) == 0 {
 		return fmt.Errorf("no attached monitor has model id %s", modelID)
 	}
-	for _, monitor := range found {
-		if err := setInput(monitor, input); err != nil {
-			return fmt.Errorf("%s: %w", modelID, err)
-		}
+	if err := SelectInput(modelBus(modelID), input, DefaultTiming()); err != nil {
+		return fmt.Errorf("%s: %w", modelID, err)
 	}
 	return nil
 }
@@ -93,7 +91,42 @@ func devicePaths(monitor uintptr) []string {
 	}
 }
 
-func setInput(monitor uintptr, input uint32) error {
+type modelBus string
+
+func (b modelBus) Set(code byte, value uint32) error {
+	return b.each(func(handle uintptr) error {
+		if ok, _, err := winapi.SetVCPFeature.Call(handle, uintptr(code), uintptr(value)); ok == 0 {
+			return err
+		}
+		return nil
+	})
+}
+
+func (b modelBus) Get(code byte) (uint32, error) {
+	var current uint32
+	err := b.each(func(handle uintptr) error {
+		var maximum uint32
+		if ok, _, err := winapi.GetVCPFeature.Call(handle, uintptr(code), 0, uintptr(unsafe.Pointer(&current)), uintptr(unsafe.Pointer(&maximum))); ok == 0 {
+			return err
+		}
+		return nil
+	})
+	return current, err
+}
+
+func (b modelBus) each(op func(handle uintptr) error) error {
+	found := matching(string(b))
+	if len(found) == 0 {
+		return fmt.Errorf("no attached monitor has model id %s", string(b))
+	}
+	var errs []error
+	for _, monitor := range found {
+		errs = append(errs, withPhysical(monitor, op))
+	}
+	return errors.Join(errs...)
+}
+
+func withPhysical(monitor uintptr, op func(handle uintptr) error) error {
 	var count uint32
 	if ok, _, err := winapi.GetNumberOfPhysicalMons.Call(monitor, uintptr(unsafe.Pointer(&count))); ok == 0 || count == 0 {
 		return fmt.Errorf("no DDC/CI handle: %w", err)
@@ -106,9 +139,7 @@ func setInput(monitor uintptr, input uint32) error {
 
 	var errs []error
 	for _, handle := range physical {
-		if ok, _, err := winapi.SetVCPFeature.Call(handle.Handle, winapi.VCPInputSource, uintptr(input)); ok == 0 {
-			errs = append(errs, fmt.Errorf("the monitor refused input %d: %w", input, err))
-		}
+		errs = append(errs, op(handle.Handle))
 	}
 	return errors.Join(errs...)
 }

@@ -142,7 +142,7 @@ type commandResponse struct {
 const (
 	commandOK = "OK"
 	errorWNS  = "ErrorCallingWNS"
-	wnsAdvice = "the console's push channel is stale: restart the Xbox (Settings > General > Power options > Restart now) and keep remote features on"
+	wnsAdvice = "the Xbox is not listening for remote commands: set Settings > General > Power options to Sleep (not Shutdown), keep remote features on, then restart it"
 )
 
 func (c *Client) SignIn(ctx context.Context) ([]Console, error) {

@@ -41,6 +41,7 @@ var (
 	GetNumberOfPhysicalMons = dxva2.NewProc("GetNumberOfPhysicalMonitorsFromHMONITOR")
 	GetPhysicalMonitors     = dxva2.NewProc("GetPhysicalMonitorsFromHMONITOR")
 	SetVCPFeature           = dxva2.NewProc("SetVCPFeature")
+	GetVCPFeature           = dxva2.NewProc("GetVCPFeatureAndVCPFeatureReply")
 	DestroyPhysicalMonitors = dxva2.NewProc("DestroyPhysicalMonitors")
 )
 
@@ -75,7 +76,6 @@ const (
 	HWNDMessage    = ^uintptr(2)
 	MBIconInfo     = 0x0040
 	EDDInterface   = 0x0001
-	VCPInputSource = 0x60
 
 	QDCAllPaths              = 0x0001
 	SDCTopologySupplied      = 0x0010
