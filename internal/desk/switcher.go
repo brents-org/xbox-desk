@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/brents-org/xbox-desk/internal/config"
 	"github.com/brents-org/xbox-desk/internal/xbox"
@@ -34,6 +35,22 @@ type XboxControl interface {
 	SendPower(ctx context.Context, consoleID string, command xbox.PowerCommand) error
 }
 
+const (
+	defaultMonitorWake    = 30 * time.Second
+	defaultMonitorWakeGap = time.Second
+)
+
+type MonitorWake struct {
+	Timeout time.Duration
+	Gap     time.Duration
+	Sleep   func(time.Duration)
+	Now     func() time.Time
+}
+
+func DefaultMonitorWake() MonitorWake {
+	return MonitorWake{Timeout: defaultMonitorWake, Gap: defaultMonitorWakeGap, Sleep: time.Sleep, Now: time.Now}
+}
+
 var ErrNoConsole = errors.New("no Xbox is linked to this Microsoft account")
 
 type Result struct {
@@ -50,13 +67,14 @@ type Switcher struct {
 	monitor MonitorSwitcher
 	xbox    XboxControl
 	config  config.Config
+	wake    MonitorWake
 
 	mu        sync.Mutex
 	consoleID string
 }
 
 func NewSwitcher(monitor MonitorSwitcher, control XboxControl, cfg config.Config) *Switcher {
-	return &Switcher{monitor: monitor, xbox: control, config: cfg}
+	return &Switcher{monitor: monitor, xbox: control, config: cfg, wake: DefaultMonitorWake()}
 }
 
 func (s *Switcher) Switch(ctx context.Context, mode Mode) Result {
@@ -65,7 +83,11 @@ func (s *Switcher) Switch(ctx context.Context, mode Mode) Result {
 		input, command = s.config.Monitor.ConsoleInput, xbox.WakeUp
 	}
 	result := Result{Mode: mode}
-	if err := s.switchMonitor(mode, input); err != nil {
+	err := s.switchMonitor(mode, input)
+	if err != nil && mode == PC {
+		err = s.wakeMonitorThroughConsole(ctx, input, err)
+	}
+	if err != nil {
 		result.MonitorErr = fmt.Errorf("monitor: %w", err)
 	}
 	if err := s.sendPower(ctx, command); err != nil {
@@ -83,6 +105,21 @@ func (s *Switcher) switchMonitor(mode Mode, input uint32) error {
 		return nil
 	}
 	return s.monitor.Detach(modelID)
+}
+
+func (s *Switcher) wakeMonitorThroughConsole(ctx context.Context, input uint32, cause error) error {
+	if err := s.sendPower(ctx, xbox.WakeUp); err != nil {
+		return errors.Join(cause, fmt.Errorf("the monitor may be asleep on the Xbox's input, and waking the Xbox to wake it failed: %w", err))
+	}
+	last := cause
+	deadline := s.wake.Now().Add(s.wake.Timeout)
+	for ctx.Err() == nil && s.wake.Now().Before(deadline) {
+		s.wake.Sleep(s.wake.Gap)
+		if last = s.monitor.SwitchInput(s.config.Monitor.ModelID, input); last == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("still unreachable %s after waking the Xbox to wake it: %w", s.wake.Timeout, last)
 }
 
 func (s *Switcher) sendPower(ctx context.Context, command xbox.PowerCommand) error {

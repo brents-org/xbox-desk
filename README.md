@@ -33,7 +33,9 @@ cannot be woken over the network.
 
 - **Monitor**: Windows' DDC/CI API (`dxva2.dll`) wakes the monitor whose EDID model id matches
   `monitor.modelId` (VCP code `0xD6`, power mode) and writes VCP code `0x60` (input source),
-  retrying while the monitor's DDC/CI bus is busy and re-sending until it reports the new input. Input values are vendor-specific; common
+  retrying while the monitor's DDC/CI bus is busy and re-sending until it reports the new input.
+  A monitor in standby on the Xbox's input may not answer DDC/CI at all; switching back to the PC
+  then wakes the Xbox so the monitor wakes on its signal, switches it, and turns the Xbox off. Input values are vendor-specific; common
   ones are `15` DisplayPort 1, `16` DisplayPort 2, `17` HDMI 1 and `18` HDMI 2. Some monitors use
   others, and most do not report their current input, so try values until one switches.
 - **Xbox**: the same Xbox Live remote-management API the Xbox app uses. The Microsoft sign-in

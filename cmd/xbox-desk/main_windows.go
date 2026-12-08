@@ -42,7 +42,7 @@ const (
 	logFile        = "xbox-desk.log"
 	maxLogBytes    = 1 << 20
 	httpTimeout    = 60 * time.Second
-	switchTimeout  = 30 * time.Second
+	switchTimeout  = 90 * time.Second
 	signInTimeout  = 5 * time.Minute
 	handoverWait   = 10 * time.Second
 	handoverPoll   = 200 * time.Millisecond
