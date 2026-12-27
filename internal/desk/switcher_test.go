@@ -68,7 +68,7 @@ func (f *fakeXbox) SendPower(_ context.Context, consoleID string, command xbox.P
 	return f.powerErr
 }
 
-var errI2C = errors.New("the monitor refused input 15: An error occurred while transmitting data to the device on the I2C bus.")
+var errI2C = errors.New("the monitor refused input 15: An error occurred while transmitting data to the device on the I2C bus")
 
 type fakeClock struct {
 	now    time.Time

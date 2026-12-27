@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-var errI2C = errors.New("An error occurred while transmitting data to the device on the I2C bus.")
+var errI2C = errors.New("an error occurred while transmitting data to the device on the I2C bus")
 
 type fakeBus struct {
 	power        uint32
