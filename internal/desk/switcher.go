@@ -18,11 +18,16 @@ const (
 	PC
 )
 
+const (
+	consoleName = "Xbox"
+	pcName      = "PC"
+)
+
 func (m Mode) String() string {
 	if m == Console {
-		return "Xbox"
+		return consoleName
 	}
-	return "PC"
+	return pcName
 }
 
 type MonitorSwitcher interface {

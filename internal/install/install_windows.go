@@ -28,10 +28,21 @@ const (
 	FlagInstalled     = "--installed"
 	oldSuffix         = ".old"
 	waitForExitMillis = 30_000
+	localAppData      = "LOCALAPPDATA"
+	programDirMode    = 0o755
+	nameValue         = "DisplayName"
+	versionValue      = "DisplayVersion"
+	publisherValue    = "Publisher"
+	iconValue         = "DisplayIcon"
+	locationValue     = "InstallLocation"
+	uninstallValue    = "UninstallString"
+	noModifyValue     = "NoModify"
+	noRepairValue     = "NoRepair"
+	doubleQuote       = `"`
 )
 
 func Dir() string {
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), programsFolder, appFolder)
+	return filepath.Join(os.Getenv(localAppData), programsFolder, appFolder)
 }
 
 func ExePath() string {
@@ -44,7 +55,7 @@ func IsInstalledCopy(self string) bool {
 
 func Install(self, version string) (string, error) {
 	target := ExePath()
-	if err := os.MkdirAll(Dir(), 0o755); err != nil {
+	if err := os.MkdirAll(Dir(), programDirMode); err != nil {
 		return "", err
 	}
 	_ = os.Remove(target + oldSuffix)
@@ -76,19 +87,19 @@ func Register(exe, version string) error {
 	}
 	defer entry.Close()
 	values := map[string]string{
-		"DisplayName":     displayName,
-		"DisplayVersion":  version,
-		"Publisher":       publisher,
-		"DisplayIcon":     exe,
-		"InstallLocation": filepath.Dir(exe),
-		"UninstallString": quote(exe) + " " + FlagUninstall,
+		nameValue:      displayName,
+		versionValue:   version,
+		publisherValue: publisher,
+		iconValue:      exe,
+		locationValue:  filepath.Dir(exe),
+		uninstallValue: quote(exe) + " " + FlagUninstall,
 	}
 	for name, value := range values {
 		if err := entry.SetStringValue(name, value); err != nil {
 			return err
 		}
 	}
-	for _, name := range []string{"NoModify", "NoRepair"} {
+	for _, name := range []string{noModifyValue, noRepairValue} {
 		if err := entry.SetDWordValue(name, 1); err != nil {
 			return err
 		}
@@ -146,5 +157,5 @@ func copyFile(from, to string) error {
 }
 
 func quote(path string) string {
-	return `"` + path + `"`
+	return doubleQuote + path + doubleQuote
 }

@@ -25,6 +25,11 @@ const (
 	functionKeyPrefix    = "F"
 	maxFunctionKey       = 24
 	firstFunctionKeyCode = 0x70
+	minParts             = 2
+	firstLetter          = 'A'
+	lastLetter           = 'Z'
+	firstDigit           = '0'
+	lastDigit            = '9'
 )
 
 var modifierNames = map[string]Modifiers{
@@ -38,7 +43,7 @@ var modifierNames = map[string]Modifiers{
 
 func Parse(text string) (Chord, error) {
 	parts := strings.Split(text, separator)
-	if len(parts) < 2 {
+	if len(parts) < minParts {
 		return Chord{}, fmt.Errorf("hotkey %q needs at least one modifier and a key", text)
 	}
 	var modifiers Modifiers
@@ -58,7 +63,7 @@ func Parse(text string) (Chord, error) {
 
 func virtualKey(key string) (uint32, error) {
 	upper := strings.ToUpper(key)
-	if len(upper) == 1 && (upper[0] >= 'A' && upper[0] <= 'Z' || upper[0] >= '0' && upper[0] <= '9') {
+	if len(upper) == 1 && (upper[0] >= firstLetter && upper[0] <= lastLetter || upper[0] >= firstDigit && upper[0] <= lastDigit) {
 		return uint32(upper[0]), nil
 	}
 	if number, found := strings.CutPrefix(upper, functionKeyPrefix); found {

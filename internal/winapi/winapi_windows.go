@@ -84,6 +84,17 @@ const (
 	PathActive               = 0x0001
 	ModeIndexInvalid         = 0xFFFFFFFF
 	DeviceInfoTargetName     = 2
+
+	notifyTipSize        = 128
+	notifyInfoSize       = 256
+	notifyInfoTitleSize  = 64
+	deviceNameSize       = 32
+	deviceTextSize       = 128
+	monitorTextSize      = 128
+	rationalFields       = 2
+	modeInfoSize         = 64
+	friendlyNameSize     = 64
+	targetDevicePathSize = 128
 )
 
 type Point struct {
@@ -122,12 +133,12 @@ type NotifyIconData struct {
 	Flags           uint32
 	CallbackMessage uint32
 	Icon            uintptr
-	Tip             [128]uint16
+	Tip             [notifyTipSize]uint16
 	State           uint32
 	StateMask       uint32
-	Info            [256]uint16
+	Info            [notifyInfoSize]uint16
 	Version         uint32
-	InfoTitle       [64]uint16
+	InfoTitle       [notifyInfoTitleSize]uint16
 	InfoFlags       uint32
 	GUIDItem        windows.GUID
 	BalloonIcon     uintptr
@@ -142,21 +153,21 @@ type MonitorInfoEx struct {
 	Monitor Rect
 	Work    Rect
 	Flags   uint32
-	Device  [32]uint16
+	Device  [deviceNameSize]uint16
 }
 
 type DisplayDevice struct {
 	Size         uint32
-	DeviceName   [32]uint16
-	DeviceString [128]uint16
+	DeviceName   [deviceNameSize]uint16
+	DeviceString [deviceTextSize]uint16
 	StateFlags   uint32
-	DeviceID     [128]uint16
-	DeviceKey    [128]uint16
+	DeviceID     [deviceTextSize]uint16
+	DeviceKey    [deviceTextSize]uint16
 }
 
 type PhysicalMonitor struct {
 	Handle      uintptr
-	Description [128]uint16
+	Description [monitorTextSize]uint16
 }
 
 type LUID struct {
@@ -178,7 +189,7 @@ type PathTargetInfo struct {
 	OutputTechnology uint32
 	Rotation         uint32
 	Scaling          uint32
-	RefreshRate      [2]uint32
+	RefreshRate      [rationalFields]uint32
 	ScanLineOrdering uint32
 	Available        int32
 	StatusFlags      uint32
@@ -190,7 +201,7 @@ type PathInfo struct {
 	Flags  uint32
 }
 
-type ModeInfo [64]byte
+type ModeInfo [modeInfoSize]byte
 
 type DeviceInfoHeader struct {
 	Type    uint32
@@ -206,8 +217,8 @@ type TargetDeviceName struct {
 	ManufacturerID    uint16
 	ProductCodeID     uint16
 	ConnectorInstance uint32
-	FriendlyName      [64]uint16
-	DevicePath        [128]uint16
+	FriendlyName      [friendlyNameSize]uint16
+	DevicePath        [targetDevicePathSize]uint16
 }
 
 func CopyUTF16(dst []uint16, text string) {

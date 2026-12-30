@@ -30,7 +30,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var version = "dev"
+var version = devVersion
 
 const (
 	appTitle       = "Xbox Desk"
@@ -47,6 +47,27 @@ const (
 	handoverWait   = 10 * time.Second
 	handoverPoll   = 200 * time.Millisecond
 	finishArgCount = 3
+	finishPIDArg   = 2
+	devVersion     = "dev"
+	dataMode       = 0o700
+	logMode        = 0o600
+	previousLog    = ".1"
+	fileExplorer   = "explorer.exe"
+	sentenceEnd    = "."
+	exitLabel      = "Exit"
+	localAppData   = "LOCALAPPDATA"
+	errKey         = "err"
+	versionKey     = "version"
+	chordKey       = "chord"
+	modeKey        = "mode"
+	startedEvent   = "started"
+	settingsEvent  = "settings"
+	trayEvent      = "tray"
+	hotkeyEvent    = "hotkey"
+	switchEvent    = "switch"
+	signInEvent    = "sign-in"
+	signOutEvent   = "sign-out"
+	updateEvent    = "update"
 	flagPortable   = "--portable"
 	appName        = "xbox-desk"
 )
@@ -71,7 +92,7 @@ func main() {
 	args := os.Args[1:]
 	switch {
 	case len(args) == finishArgCount && args[0] == install.FlagFinish:
-		pid, _ := strconv.Atoi(args[2])
+		pid, _ := strconv.Atoi(args[finishPIDArg])
 		_ = install.FinishUninstall(args[1], pid)
 	case len(args) > 0 && args[0] == install.FlagUninstall:
 		uninstall(self)
@@ -83,7 +104,7 @@ func main() {
 }
 
 func dataDir() string {
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), dataFolder)
+	return filepath.Join(os.Getenv(localAppData), dataFolder)
 }
 
 func uninstall(self string) {
@@ -94,7 +115,7 @@ func uninstall(self string) {
 		tray.Alert(appTitle, "Uninstall finished with errors: "+err.Error())
 		return
 	}
-	tray.Alert(appTitle, "Xbox Desk was removed. Your settings stay in "+dataDir()+".")
+	tray.Alert(appTitle, "Xbox Desk was removed. Your settings stay in "+dataDir()+sentenceEnd)
 }
 
 func installAndRelaunch(self string) {
@@ -156,7 +177,7 @@ func run(self string, args []string) int {
 	}
 
 	update.Cleanup(self)
-	_ = os.MkdirAll(dataDir(), 0o700)
+	_ = os.MkdirAll(dataDir(), dataMode)
 	logPath := filepath.Join(dataDir(), logFile)
 	logger, closeLog := openLog(logPath)
 	defer closeLog()
@@ -194,14 +215,14 @@ func run(self string, args []string) int {
 		updater:  update.New(httpClient, cfg.Updates.Repository, version),
 		ctx:      ctx,
 	}
-	logger.Info("started", "version", version)
+	logger.Info(startedEvent, versionKey, version)
 
 	handlers := tray.Handlers{Menu: a.menu, OnMenu: a.onMenu, OnHotkey: a.onHotkey}
 	err = tray.Run(windowClass, appTitle, handlers, func(t *tray.Tray) {
 		a.tray = t
 		a.registerHotkeys()
 		if cfgErr != nil {
-			logger.Warn("settings", "err", cfgErr)
+			logger.Warn(settingsEvent, errKey, cfgErr)
 			a.notify("Settings ignored: "+cfgErr.Error(), tray.Warning)
 		}
 		if len(args) > 0 && args[0] == install.FlagInstalled {
@@ -212,7 +233,7 @@ func run(self string, args []string) int {
 	})
 	cancel()
 	if err != nil {
-		logger.Error("tray", "err", err)
+		logger.Error(trayEvent, errKey, err)
 		tray.Alert(appTitle, err.Error())
 		return 1
 	}
@@ -224,9 +245,9 @@ func run(self string, args []string) int {
 
 func openLog(path string) (*slog.Logger, func()) {
 	if info, err := os.Stat(path); err == nil && info.Size() > maxLogBytes {
-		_ = os.Rename(path, path+".1")
+		_ = os.Rename(path, path+previousLog)
 	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, logMode)
 	if err != nil {
 		return slog.New(slog.DiscardHandler), func() {}
 	}
@@ -251,7 +272,7 @@ func (a *app) registerHotkeys() {
 			err = a.tray.RegisterHotkey(id, chord)
 		}
 		if err != nil {
-			a.log.Warn("hotkey", "chord", text, "err", err)
+			a.log.Warn(hotkeyEvent, chordKey, text, errKey, err)
 			a.notify(fmt.Sprintf("Hotkey %s is unavailable: %v", text, err), tray.Warning)
 		}
 	}
@@ -272,7 +293,7 @@ func (a *app) menu() []tray.Item {
 		{ID: menuVersion, Label: "Version " + version, Disabled: true},
 		{ID: menuUpdate, Label: "Check for updates"},
 		{ID: menuFolder, Label: "Open settings and log folder"},
-		{ID: menuExit, Label: "Exit"},
+		{ID: menuExit, Label: exitLabel},
 	}
 }
 
@@ -291,7 +312,7 @@ func (a *app) onMenu(id int) {
 	case menuUpdate:
 		go a.checkForUpdate(true)
 	case menuFolder:
-		_ = exec.Command("explorer.exe", dataDir()).Start()
+		_ = exec.Command(fileExplorer, dataDir()).Start()
 	case menuExit:
 		a.tray.Quit()
 	}
@@ -302,11 +323,11 @@ func (a *app) switchTo(mode desk.Mode) {
 	defer cancel()
 	result := a.switcher.Switch(ctx, mode)
 	if err := result.Err(); err != nil {
-		a.log.Warn("switch", "mode", mode, "err", err)
+		a.log.Warn(switchEvent, modeKey, mode, errKey, err)
 		a.notify(err.Error(), tray.Warning)
 		return
 	}
-	a.log.Info("switch", "mode", mode)
+	a.log.Info(switchEvent, modeKey, mode)
 }
 
 func (a *app) toggleSignIn() {
@@ -318,7 +339,7 @@ func (a *app) toggleSignIn() {
 
 	if a.signedIn.Load() {
 		if err := a.signIn.SignOut(a.ctx); err != nil {
-			a.log.Warn("sign-out", "err", err)
+			a.log.Warn(signOutEvent, errKey, err)
 			a.notify("Sign-out failed: "+err.Error(), tray.Error)
 		}
 		a.xbox.Forget()
@@ -331,12 +352,12 @@ func (a *app) toggleSignIn() {
 	consoles, err := a.xbox.SignIn(ctx)
 	switch {
 	case err != nil:
-		a.log.Warn("sign-in", "err", err)
+		a.log.Warn(signInEvent, errKey, err)
 		a.notify("Sign-in failed: "+err.Error(), tray.Error)
 	case len(consoles) == 0:
 		a.notify("Signed in, but no Xbox is linked to this account.", tray.Warning)
 	default:
-		a.notify("Signed in. Controlling "+consoles[0].Name+".", tray.Info)
+		a.notify("Signed in. Controlling "+consoles[0].Name+sentenceEnd, tray.Info)
 	}
 }
 
@@ -360,7 +381,7 @@ func (a *app) updateLoop() {
 }
 
 func (a *app) checkForUpdate(manual bool) bool {
-	if version == "dev" {
+	if version == devVersion {
 		if manual {
 			a.notify("This is a development build; it does not update itself.", tray.Info)
 		}
@@ -377,13 +398,13 @@ func (a *app) checkForUpdate(manual bool) bool {
 		var staged string
 		staged, err = a.updater.Stage(a.ctx, release, a.self)
 		if err == nil {
-			a.log.Info("update staged", "version", release.Version)
+			a.log.Info("update staged", versionKey, release.Version)
 			a.staged.Store(&stagedUpdate{path: staged, version: release.Version})
 			a.tray.Quit()
 			return true
 		}
 	}
-	a.log.Warn("update", "err", err)
+	a.log.Warn(updateEvent, errKey, err)
 	if manual {
 		a.notify("Update check failed: "+err.Error(), tray.Warning)
 	}
@@ -392,17 +413,17 @@ func (a *app) checkForUpdate(manual bool) bool {
 
 func (a *app) restartInto(staged *stagedUpdate, mutex windows.Handle) {
 	if err := update.Swap(a.self, staged.path); err != nil {
-		a.log.Error("update swap", "err", err)
+		a.log.Error("update swap", errKey, err)
 		return
 	}
 	if err := install.Register(a.self, staged.version); err != nil {
-		a.log.Warn("update register", "err", err)
+		a.log.Warn("update register", errKey, err)
 	}
 	_ = windows.CloseHandle(mutex)
 	if err := exec.Command(a.self).Start(); err != nil {
-		a.log.Error("update restart", "err", err)
+		a.log.Error("update restart", errKey, err)
 	}
-	a.log.Info("restarted into update", "version", staged.version)
+	a.log.Info("restarted into update", versionKey, staged.version)
 }
 
 func (a *app) notify(text string, level tray.Level) {

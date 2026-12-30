@@ -9,9 +9,14 @@ type Path struct {
 	Device    string
 }
 
+type sourceKey struct {
+	adapter uint64
+	source  uint32
+}
+
 func Reattach(paths []Path, modelID string) ([]int, bool) {
 	var keep []int
-	used := map[[2]uint64]bool{}
+	used := map[sourceKey]bool{}
 	for i, path := range paths {
 		if !path.Active {
 			continue
@@ -20,13 +25,13 @@ func Reattach(paths []Path, modelID string) ([]int, bool) {
 			return nil, false
 		}
 		keep = append(keep, i)
-		used[[2]uint64{path.Adapter, uint64(path.Source)}] = true
+		used[sourceKey{path.Adapter, path.Source}] = true
 	}
 	for i, path := range paths {
 		if path.Active || !path.Available || !Matches(path.Device, modelID) {
 			continue
 		}
-		if used[[2]uint64{path.Adapter, uint64(path.Source)}] {
+		if used[sourceKey{path.Adapter, path.Source}] {
 			continue
 		}
 		return append(keep, i), true

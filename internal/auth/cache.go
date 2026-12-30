@@ -11,6 +11,12 @@ import (
 	"github.com/AzureAD/microsoft-authentication-library-for-go/apps/cache"
 )
 
+const (
+	cacheDirMode  = 0o700
+	cacheFileMode = 0o600
+	stagingSuffix = ".tmp"
+)
+
 type Protector interface {
 	Protect(plain []byte) ([]byte, error)
 	Unprotect(sealed []byte) ([]byte, error)
@@ -51,11 +57,11 @@ func (c *FileCache) Export(_ context.Context, from cache.Marshaler, _ cache.Expo
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(c.Path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(c.Path), cacheDirMode); err != nil {
 		return err
 	}
-	staging := c.Path + ".tmp"
-	if err := os.WriteFile(staging, sealed, 0o600); err != nil {
+	staging := c.Path + stagingSuffix
+	if err := os.WriteFile(staging, sealed, cacheFileMode); err != nil {
 		return err
 	}
 	return os.Rename(staging, c.Path)

@@ -46,6 +46,7 @@ const (
 	trayCallback  = winapi.WMApp + 1
 	trayIconID    = 1
 	taskbarReload = "TaskbarCreated"
+	lowWord       = 0xFFFF
 )
 
 var (
@@ -209,7 +210,7 @@ func dispatch(hwnd, message, wParam, lParam uintptr) uintptr {
 	t := current
 	switch {
 	case t == nil || t.hwnd != hwnd && t.hwnd != 0:
-	case message == trayCallback && (lParam&0xFFFF == winapi.WMRButtonUp || lParam&0xFFFF == winapi.WMLButtonUp):
+	case message == trayCallback && (lParam&lowWord == winapi.WMRButtonUp || lParam&lowWord == winapi.WMLButtonUp):
 		t.showMenu()
 		return 0
 	case message == winapi.WMHotkey:

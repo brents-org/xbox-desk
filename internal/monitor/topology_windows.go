@@ -12,6 +12,7 @@ import (
 const (
 	reattachWait = 6 * time.Second
 	reattachPoll = 250 * time.Millisecond
+	highPartBits = 32
 )
 
 func reattach(modelID string) (bool, error) {
@@ -40,7 +41,7 @@ func retopologize(modelID string, choose func([]Path, string) ([]int, bool)) (bo
 	paths := make([]Path, len(raw))
 	for i, info := range raw {
 		paths[i] = Path{
-			Adapter:   uint64(info.Target.Adapter.Low) | uint64(uint32(info.Target.Adapter.High))<<32,
+			Adapter:   uint64(info.Target.Adapter.Low) | uint64(uint32(info.Target.Adapter.High))<<highPartBits,
 			Source:    info.Source.ID,
 			Target:    info.Target.ID,
 			Active:    info.Flags&winapi.PathActive != 0,

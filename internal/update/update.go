@@ -30,6 +30,11 @@ const (
 	OldSuffix        = ".old"
 	versionParts     = 3
 	maxChecksumsSize = 64 << 10
+	versionSeparator = "."
+	checksumFields   = 2
+	hexDigitsPerByte = 2
+	binaryFileMark   = "*"
+	stagedDirMode    = 0o755
 )
 
 var ErrNotNewer = errors.New("no newer release")
@@ -62,7 +67,7 @@ type githubRelease struct {
 
 func ParseVersion(text string) ([versionParts]int, bool) {
 	var parsed [versionParts]int
-	parts := strings.Split(strings.TrimPrefix(text, tagPrefix), ".")
+	parts := strings.Split(strings.TrimPrefix(text, tagPrefix), versionSeparator)
 	if len(parts) != versionParts {
 		return parsed, false
 	}
@@ -138,8 +143,8 @@ func ChecksumFor(sums, asset string) (string, error) {
 	scanner := bufio.NewScanner(strings.NewReader(sums))
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == asset {
-			if _, err := hex.DecodeString(fields[0]); err != nil || len(fields[0]) != sha256.Size*2 {
+		if len(fields) == checksumFields && strings.TrimPrefix(fields[1], binaryFileMark) == asset {
+			if _, err := hex.DecodeString(fields[0]); err != nil || len(fields[0]) != sha256.Size*hexDigitsPerByte {
 				return "", fmt.Errorf("%s: malformed checksum for %s", checksumsAsset, asset)
 			}
 			return strings.ToLower(fields[0]), nil
@@ -191,7 +196,7 @@ func (u *Updater) downloadTo(ctx context.Context, url, path, wantSHA256 string) 
 	}
 	defer response.Body.Close()
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), stagedDirMode); err != nil {
 		return err
 	}
 	file, err := os.Create(path)
